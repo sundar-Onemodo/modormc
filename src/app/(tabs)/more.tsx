@@ -1,7 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import Constants from "expo-constants";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback } from "react";
+import * as Updates from "expo-updates";
+import { useCallback, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Platform,
   ScrollView,
@@ -15,6 +18,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useDispatch, useSelector } from "react-redux";
 import { hasPermission, resetRmcAuth, selectPermissions } from "../../../store/authSice";
 import { AppDispatch, RootState } from "../../../store/store";
+import { checkForOtaUpdate } from "../../hooks/useOtaUpdates";
 
 interface GridMenuItem {
   id: string;
@@ -31,6 +35,21 @@ interface GridMenuItem {
 export default function MoreScreen() {
   const { user, plant_name } = useSelector((state: RootState) => state.auth);
   const dispatch = useDispatch<AppDispatch>();
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  const appVersion = Constants.expoConfig?.version || "1.0.0";
+  const updateChannel =
+    Updates.channel || (__DEV__ ? "development" : "embedded");
+
+  const handleCheckForUpdates = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      await checkForOtaUpdate({ manual: true });
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -59,14 +78,6 @@ export default function MoreScreen() {
     );
   };
 
-  const handleModuleClick = (moduleName: string) => {
-    Alert.alert(
-      moduleName,
-      `Opening ${moduleName} module for ${plant_name || "active plant"}.`,
-      [{ text: "OK" }],
-    );
-  };
-
   const permissions = useSelector(selectPermissions);
 
   const canViewAttendance = hasPermission(permissions, "ATTENDANCE.VIEW");
@@ -74,14 +85,6 @@ export default function MoreScreen() {
   const canViewCustomers = hasPermission(permissions, [
     "CUSTOMER_DETAILS.VIEW",
     "PATRON.VIEW",
-  ]);
-  const canViewBatch = hasPermission(permissions, [
-    "MIX_DESIGN.VIEW",
-    "SALES_ORDER.VIEW",
-  ]);
-  const canViewMarketing = hasPermission(permissions, [
-    "CRM_LEAD.VIEW",
-    "SITE.VIEW",
   ]);
 
   const allGridItems: (GridMenuItem & { visible: boolean })[] = [
@@ -130,8 +133,8 @@ export default function MoreScreen() {
       badgeColor: "#7C3AED",
       iconColor: "#7C3AED",
       iconBg: "#F5F3FF",
-      onPress: () => handleModuleClick("Batch Schedules"),
-      visible: canViewBatch,
+      onPress: () => {},
+      visible: false, // Hidden for now
     },
     {
       id: "marketing",
@@ -142,8 +145,8 @@ export default function MoreScreen() {
       badgeColor: "#D97706",
       iconColor: "#D97706",
       iconBg: "#FEF3C7",
-      onPress: () => handleModuleClick("Marketing & Visits"),
-      visible: canViewMarketing,
+      onPress: () => {},
+      visible: false, // Hidden for now
     },
   ];
 
@@ -295,6 +298,32 @@ export default function MoreScreen() {
           ))}
         </View>
 
+        {/* App Updates Card */}
+        <TouchableOpacity
+          style={styles.updateCard}
+          onPress={handleCheckForUpdates}
+          activeOpacity={0.8}
+          disabled={checkingUpdate}
+        >
+          <View style={styles.updateCardLeft}>
+            <View style={styles.updateIconWrap}>
+              <Ionicons name="cloud-download-outline" size={20} color="#2563EB" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.updateTitle}>Check for App Updates</Text>
+              <Text style={styles.updateSubtitle} numberOfLines={1}>
+                v{appVersion} · {updateChannel}
+                {Updates.updateId ? ` · #${Updates.updateId.slice(0, 8)}` : ""}
+              </Text>
+            </View>
+          </View>
+          {checkingUpdate ? (
+            <ActivityIndicator size="small" color="#2563EB" />
+          ) : (
+            <Ionicons name="refresh-outline" size={18} color="#64748B" />
+          )}
+        </TouchableOpacity>
+
         {/* Sign Out Button */}
         <TouchableOpacity
           style={styles.logoutButton}
@@ -307,7 +336,7 @@ export default function MoreScreen() {
 
         {/* Footer */}
         <Text style={styles.versionFooter}>
-          ONEMODO Concrete ERP · Built for Android & iOS
+          Modo Rmc Sales v{appVersion} · Built for Android & iOS
         </Text>
       </ScrollView>
     </SafeAreaView>
@@ -583,6 +612,43 @@ const styles = StyleSheet.create({
   },
   cardSubtitle: {
     fontSize: 11,
+    color: "#64748B",
+  },
+  updateCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 12,
+  },
+  updateCardLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    gap: 12,
+    marginRight: 8,
+  },
+  updateIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: "#EFF6FF",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  updateTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#0F172A",
+    marginBottom: 2,
+  },
+  updateSubtitle: {
+    fontSize: 12,
     color: "#64748B",
   },
   logoutButton: {

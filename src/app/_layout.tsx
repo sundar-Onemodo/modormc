@@ -1,16 +1,25 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useCallback, useState } from "react";
 import { useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 import { Provider, useSelector } from "react-redux";
 import { PersistGate } from "redux-persist/integration/react";
 import { persistor, RootState, store } from "../../store/store";
+import { ModoSplashScreen } from "../components/ModoSplashScreen";
+import { useOtaUpdatesListener } from "../hooks/useOtaUpdates";
 
 function AppLayout() {
+  useOtaUpdatesListener();
   const colorScheme = useColorScheme();
   const isLoggedIn = useSelector((state: RootState) => !!state.auth.token);
   const isDark = colorScheme === "dark";
+  const [showSplash, setShowSplash] = useState(true);
+
+  const handleSplashFinish = useCallback(() => {
+    setShowSplash(false);
+  }, []);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -81,6 +90,9 @@ function AppLayout() {
             <Stack.Screen name="login" options={{ gestureEnabled: false }} />
           )}
         </Stack>
+        {showSplash ? (
+          <ModoSplashScreen onFinish={handleSplashFinish} />
+        ) : null}
       </ThemeProvider>
     </GestureHandlerRootView>
   );
