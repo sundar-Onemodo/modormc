@@ -4,8 +4,10 @@ import axios from "axios";
 
 export interface PlantInfo {
   id: number;
-  name: string;
+  name?: string;
+  plant_name?: string;
   entity_id?: number;
+  permissions?: string[];
 }
 
 export interface UserShift {
@@ -40,6 +42,7 @@ export interface RmcAuthState {
   plants: PlantInfo[];
   plant_id: number | null;
   plant_name: string | null;
+  permissions: string[];
   isLoading: boolean;
   isError: boolean;
   errorMessage: string;
@@ -60,6 +63,7 @@ const initialState: RmcAuthState = {
   plants: [],
   plant_id: null,
   plant_name: null,
+  permissions: [],
   isLoading: false,
   isError: false,
   errorMessage: "",
@@ -68,6 +72,28 @@ const initialState: RmcAuthState = {
   checkInTimestamp: null,
   attendanceId: null,
 };
+
+export function resolvePlantPermissions(
+  plant: PlantInfo | undefined | null,
+  user: any,
+): string[] {
+  if (Array.isArray(plant?.permissions) && plant.permissions.length > 0) {
+    return plant.permissions;
+  }
+  const byPlant = user?.permissions_by_plant;
+  if (Array.isArray(byPlant) && plant?.id) {
+    const matched = byPlant.find(
+      (p: any) => p.plant_id === plant.id || p.id === plant.id,
+    );
+    if (Array.isArray(matched?.permissions) && matched.permissions.length > 0) {
+      return matched.permissions;
+    }
+  }
+  if (Array.isArray(user?.permissions) && user.permissions.length > 0) {
+    return user.permissions;
+  }
+  return [];
+}
 
 export const loginUser = createAsyncThunk(
   "auth/loginUser",
@@ -94,10 +120,26 @@ export const loginUser = createAsyncThunk(
       );
 
       const responseData = res.data;
+      const rawData = responseData?.data || responseData;
 
-      if (responseData?.success && responseData?.data?.token) {
-        await AsyncStorage.setItem("user_rmc", JSON.stringify(responseData.data));
-        return responseData.data;
+      // Extract token and user from both flat { token, user } and nested { data: { token, user } } formats
+      const token =
+        responseData?.token || responseData?.data?.token || rawData?.token;
+
+      const user =
+        responseData?.user || responseData?.data?.user || rawData?.user;
+
+      if (token && user) {
+        const normalizedData = {
+          ...rawData,
+          token,
+          token_type:
+            responseData?.token_type || rawData?.token_type || "Bearer",
+          user,
+          plants: user?.plants || responseData?.plants || rawData?.plants || [],
+        };
+        await AsyncStorage.setItem("user_rmc", JSON.stringify(normalizedData));
+        return normalizedData;
       }
       return thunkAPI.rejectWithValue(
         responseData?.message || "Invalid RMC Login",
@@ -128,6 +170,7 @@ const authSlice = createSlice({
       state.plants = [];
       state.plant_id = null;
       state.plant_name = null;
+      state.permissions = [];
       state.isLoading = false;
       state.isError = false;
       state.errorMessage = "";
@@ -181,6 +224,8 @@ const authSlice = createSlice({
     ) => {
       state.plant_id = action.payload.id;
       state.plant_name = action.payload.name;
+      const foundPlant = state.plants.find((p) => p.id === action.payload.id);
+      state.permissions = resolvePlantPermissions(foundPlant, state.user);
     },
     setSeletedPlant: (
       state,
@@ -188,6 +233,8 @@ const authSlice = createSlice({
     ) => {
       state.plant_id = action.payload.id;
       state.plant_name = action.payload.name;
+      const foundPlant = state.plants.find((p) => p.id === action.payload.id);
+      state.permissions = resolvePlantPermissions(foundPlant, state.user);
     },
     setRmcUserFromStorage: (state, action) => {
       const userData = action.payload;
@@ -205,15 +252,24 @@ const authSlice = createSlice({
         state.expires_at = userData.expires_at || null;
 
         const lastPlantId = state.plant_id;
-        const plants: PlantInfo[] =
-          userData?.plants || userData?.user?.plants || [];
+        const rawPlants = userData?.user?.plants || userData?.plants || [];
+        const plants: PlantInfo[] = Array.isArray(rawPlants)
+          ? rawPlants.map((p: any) => ({
+              id: p.id,
+              name: p.plant_name || p.name || `Plant #${p.id}`,
+              plant_name: p.plant_name || p.name || `Plant #${p.id}`,
+              entity_id: p.entity_id,
+              permissions: Array.isArray(p.permissions) ? p.permissions : [],
+            }))
+          : [];
         state.plants = plants;
 
         const foundPlant = plants.find((p) => p.id === lastPlantId);
         const plant = foundPlant || plants[0];
 
-        state.plant_name = (plant as any)?.name || (plant as any)?.plant_name || "No Plant";
+        state.plant_name = plant?.plant_name || plant?.name || "No Plant";
         state.plant_id = plant?.id || null;
+        state.permissions = resolvePlantPermissions(plant, state.user);
       }
     },
     updateUser: (
@@ -255,27 +311,37 @@ const authSlice = createSlice({
         state.isLoading = false;
         state.isError = false;
         state.errorMessage = "";
-        state.user = action.payload.user;
-        state.user_id = action.payload?.user?.id || null;
-        state.shift = action.payload?.user?.shift || action.payload?.shift || null;
+        const payload = action.payload;
+        state.user = payload.user;
+        state.user_id = payload?.user?.id || null;
+        state.shift = payload?.user?.shift || payload?.shift || null;
         state.working_hours =
-          action.payload?.user?.shift?.working_hours ??
-          action.payload?.shift?.working_hours ??
-          (action.payload?.user?.shift?.working_hours === 0 ? 0 : 10);
-        state.token = action.payload.token;
-        state.token_type = action.payload.token_type;
-        state.expires_at = action.payload.expires_at || null;
+          payload?.user?.shift?.working_hours ??
+          payload?.shift?.working_hours ??
+          (payload?.user?.shift?.working_hours === 0 ? 0 : 10);
+        state.token = payload.token;
+        state.token_type = payload.token_type || "Bearer";
+        state.expires_at = payload.expires_at || null;
 
         const lastPlantId = state.plant_id;
-        const plants: PlantInfo[] =
-          action.payload?.plants || action.payload?.user?.plants || [];
+        const rawPlants = payload?.user?.plants || payload?.plants || [];
+        const plants: PlantInfo[] = Array.isArray(rawPlants)
+          ? rawPlants.map((p: any) => ({
+              id: p.id,
+              name: p.plant_name || p.name || `Plant #${p.id}`,
+              plant_name: p.plant_name || p.name || `Plant #${p.id}`,
+              entity_id: p.entity_id,
+              permissions: Array.isArray(p.permissions) ? p.permissions : [],
+            }))
+          : [];
         state.plants = plants;
 
         const foundPlant = plants.find((p) => p.id === lastPlantId);
         const plant = foundPlant || plants[0];
 
-        state.plant_name = (plant as any)?.name || (plant as any)?.plant_name || "No Plant";
+        state.plant_name = plant?.plant_name || plant?.name || "No Plant";
         state.plant_id = plant?.id || null;
+        state.permissions = resolvePlantPermissions(plant, state.user);
       })
       .addCase(loginUser.rejected, (state, action: any) => {
         state.isLoading = false;
@@ -301,7 +367,8 @@ export const {
 
 export const selectAuth = (state: { auth: RmcAuthState }) => state?.auth;
 export const selectUser = (state: { auth: RmcAuthState }) => state?.auth?.user;
-export const selectShift = (state: { auth: RmcAuthState }) => state?.auth?.shift;
+export const selectShift = (state: { auth: RmcAuthState }) =>
+  state?.auth?.shift;
 export const selectWorkingHours = (state: { auth: RmcAuthState }) =>
   state?.auth?.working_hours;
 export const selectIsCheckedIn = (state: { auth: RmcAuthState }) =>
@@ -312,5 +379,18 @@ export const selectCheckInTimestamp = (state: { auth: RmcAuthState }) =>
   state?.auth?.checkInTimestamp ?? null;
 export const selectAttendanceId = (state: { auth: RmcAuthState }) =>
   state?.auth?.attendanceId ?? null;
+export const selectPermissions = (state: { auth: RmcAuthState }) =>
+  state?.auth?.permissions || [];
+
+export const hasPermission = (
+  permissions: string[] | undefined | null,
+  required: string | string[],
+): boolean => {
+  if (!permissions || permissions.length === 0) return true;
+  if (Array.isArray(required)) {
+    return required.some((req) => permissions.includes(req));
+  }
+  return permissions.includes(required);
+};
 
 export default authSlice.reducer;

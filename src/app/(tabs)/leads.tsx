@@ -20,6 +20,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
 import { baseURL } from "../../../baseurl/baseURL";
+import { hasPermission } from "../../../store/authSice";
 import { RootState } from "../../../store/store";
 
 // ==========================================
@@ -279,9 +280,10 @@ function getStatusBadge(status: string) {
 // ==========================================
 
 export default function LeadsScreen() {
-  const { token, plant_id, plant_name } = useSelector(
+  const { token, plant_id, plant_name, permissions } = useSelector(
     (state: RootState) => state.auth,
   );
+  const canCreateLead = hasPermission(permissions, "CRM_LEAD.CREATE");
   const cachedMixDesigns = useSelector(
     (state: RootState) => state.quotation?.mixDesigns,
   );
@@ -949,28 +951,32 @@ export default function LeadsScreen() {
                   ? "No matching leads found for current search/filter."
                   : "No sales leads currently available for this plant."}
               </Text>
-              <TouchableOpacity
-                style={styles.emptyAddBtn}
-                onPress={handleNavigateToAddLead}
-                activeOpacity={0.8}
-              >
-                <Ionicons name="add" size={18} color="#FFFFFF" />
-                <Text style={styles.emptyAddBtnText}>Add First Lead</Text>
-              </TouchableOpacity>
+              {canCreateLead ? (
+                <TouchableOpacity
+                  style={styles.emptyAddBtn}
+                  onPress={handleNavigateToAddLead}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="add" size={18} color="#FFFFFF" />
+                  <Text style={styles.emptyAddBtnText}>Add First Lead</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           }
         />
       )}
 
       {/* FLOATING ACTION BUTTON: ADD LEAD */}
-      <TouchableOpacity
-        style={styles.fabButton}
-        onPress={handleNavigateToAddLead}
-        activeOpacity={0.85}
-      >
-        <Ionicons name="add" size={24} color="#FFFFFF" />
-        <Text style={styles.fabText}>Add Lead</Text>
-      </TouchableOpacity>
+      {canCreateLead ? (
+        <TouchableOpacity
+          style={styles.fabButton}
+          onPress={handleNavigateToAddLead}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="add" size={24} color="#FFFFFF" />
+          <Text style={styles.fabText}>Add Lead</Text>
+        </TouchableOpacity>
+      ) : null}
     </SafeAreaView>
   );
 }

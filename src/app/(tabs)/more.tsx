@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useDispatch, useSelector } from "react-redux";
-import { resetRmcAuth } from "../../../store/authSice";
+import { hasPermission, resetRmcAuth, selectPermissions } from "../../../store/authSice";
 import { AppDispatch, RootState } from "../../../store/store";
 
 interface GridMenuItem {
@@ -67,7 +67,24 @@ export default function MoreScreen() {
     );
   };
 
-  const gridItems: GridMenuItem[] = [
+  const permissions = useSelector(selectPermissions);
+
+  const canViewAttendance = hasPermission(permissions, "ATTENDANCE.VIEW");
+  const canViewQuotations = hasPermission(permissions, "QUOTATION.VIEW");
+  const canViewCustomers = hasPermission(permissions, [
+    "CUSTOMER_DETAILS.VIEW",
+    "PATRON.VIEW",
+  ]);
+  const canViewBatch = hasPermission(permissions, [
+    "MIX_DESIGN.VIEW",
+    "SALES_ORDER.VIEW",
+  ]);
+  const canViewMarketing = hasPermission(permissions, [
+    "CRM_LEAD.VIEW",
+    "SITE.VIEW",
+  ]);
+
+  const allGridItems: (GridMenuItem & { visible: boolean })[] = [
     {
       id: "attendance",
       title: "My Attendance",
@@ -78,6 +95,7 @@ export default function MoreScreen() {
       iconColor: "#059669",
       iconBg: "#ECFDF5",
       onPress: () => router.push("/attendancehistory"),
+      visible: canViewAttendance,
     },
     {
       id: "quotations",
@@ -89,6 +107,7 @@ export default function MoreScreen() {
       iconColor: "#2563EB",
       iconBg: "#EFF6FF",
       onPress: () => router.push("/showlistquotation"),
+      visible: canViewQuotations,
     },
     {
       id: "customer",
@@ -100,6 +119,7 @@ export default function MoreScreen() {
       iconColor: "#0284C7",
       iconBg: "#F0F9FF",
       onPress: () => router.push("/shocustomerlist"),
+      visible: canViewCustomers,
     },
     {
       id: "batch",
@@ -111,6 +131,7 @@ export default function MoreScreen() {
       iconColor: "#7C3AED",
       iconBg: "#F5F3FF",
       onPress: () => handleModuleClick("Batch Schedules"),
+      visible: canViewBatch,
     },
     {
       id: "marketing",
@@ -122,8 +143,11 @@ export default function MoreScreen() {
       iconColor: "#D97706",
       iconBg: "#FEF3C7",
       onPress: () => handleModuleClick("Marketing & Visits"),
+      visible: canViewMarketing,
     },
   ];
+
+  const gridItems = allGridItems.filter((item) => item.visible);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>

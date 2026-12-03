@@ -3,10 +3,18 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Tabs } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSelector } from "react-redux";
+import { hasPermission } from "../../../store/authSice";
+import { RootState } from "../../../store/store";
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const bottomPadding = Math.max(insets.bottom, 6);
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+
+  const canViewHome = hasPermission(permissions, "DASHBOARD.VIEW");
+  const canViewLeads = hasPermission(permissions, "CRM_LEAD.VIEW");
+  const canViewOrders = hasPermission(permissions, "SALES_ORDER.VIEW");
 
   return (
     <Tabs
@@ -40,6 +48,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: "Home",
+          href: canViewHome ? undefined : null,
           tabBarIcon: ({ focused, color }) => (
             <View
               style={[
@@ -62,6 +71,7 @@ export default function TabLayout() {
         name="leads"
         options={{
           title: "Leads",
+          href: canViewLeads ? undefined : null,
           tabBarIcon: ({ focused, color }) => (
             <View
               style={[
@@ -92,6 +102,7 @@ export default function TabLayout() {
         name="orders"
         options={{
           title: "Orders",
+          href: canViewOrders ? undefined : null,
           tabBarIcon: ({ focused, color }) => (
             <View
               style={[

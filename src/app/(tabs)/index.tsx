@@ -22,6 +22,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useDispatch, useSelector } from "react-redux";
 import { baseURL } from "../../../baseurl/baseURL";
 import {
+  hasPermission,
   setAttendanceState,
   setCheckInSuccess,
   setCheckOutSuccess,
@@ -269,15 +270,15 @@ async function callAttendanceCheckInApi(
     headers["X-Plant-Id"] = String(plantId);
   }
 
-  const urlV1 = `${baseURL}v1/attendances/check-in`;
   const urlDirect = `${baseURL}attendances/check-in`;
+  const urlV1 = `${baseURL}v1/attendances/check-in`;
 
   try {
-    const res = await axios.post(urlV1, {}, { headers, timeout: 15000 });
+    const res = await axios.post(urlDirect, {}, { headers, timeout: 15000 });
     return res.data;
   } catch (err: any) {
-    if (err?.response?.status === 404) {
-      const res = await axios.post(urlDirect, {}, { headers, timeout: 15000 });
+    if (err?.response?.status === 404 || err?.response?.status === 403) {
+      const res = await axios.post(urlV1, {}, { headers, timeout: 15000 });
       return res.data;
     }
     throw err;
@@ -285,10 +286,44 @@ async function callAttendanceCheckInApi(
 }
 
 // Standalone Attendance Check-Out API helper
-// api - /attendances/{attendance}/check-out
-// params - {attendance: id}
+// Endpoint: POST /attendances/{attendance_id}/check-out
 async function callAttendanceCheckOutApi(
-  attendanceId: number | string | null | undefined,
+  attendanceId: number | string,
+  token: string | null,
+  plantId: number | null | undefined,
+) {
+  if (!attendanceId) {
+    throw new Error("Missing attendance ID for check-out.");
+  }
+
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (plantId !== null && plantId !== undefined) {
+    headers["X-Plant-Id"] = String(plantId);
+  }
+
+  const urlDirect = `${baseURL}attendances/${attendanceId}/check-out`;
+  const urlV1 = `${baseURL}v1/attendances/${attendanceId}/check-out`;
+
+  try {
+    const res = await axios.post(urlDirect, {}, { headers, timeout: 15000 });
+    return res.data;
+  } catch (err: any) {
+    if (err?.response?.status === 404 || err?.response?.status === 403) {
+      const res = await axios.post(urlV1, {}, { headers, timeout: 15000 });
+      return res.data;
+    }
+    throw err;
+  }
+}
+
+// Standalone Get Attendance Particular Details API helper
+// Endpoint: GET /attendances/{attendance_id}
+async function callGetAttendanceDetailsApi(
+  attendanceId: number | string,
   token: string | null,
   plantId: number | null | undefined,
 ) {
@@ -300,42 +335,72 @@ async function callAttendanceCheckOutApi(
     headers["X-Plant-Id"] = String(plantId);
   }
 
-  const queryParams = attendanceId ? { attendance: attendanceId } : undefined;
-
-  // Primary URL with {attendance} route parameter: /attendances/{attendance}/check-out
-  const urlV1 = attendanceId
-    ? `${baseURL}v1/attendances/${attendanceId}/check-out`
-    : `${baseURL}v1/attendances/check-out`;
-  const urlDirect = attendanceId
-    ? `${baseURL}attendances/${attendanceId}/check-out`
-    : `${baseURL}attendances/check-out`;
+  const urlDirect = `${baseURL}attendances/${attendanceId}`;
+  const urlV1 = `${baseURL}v1/attendances/${attendanceId}`;
 
   try {
-    const res = await axios.post(
-      urlV1,
-      attendanceId ? { attendance: attendanceId } : {},
-      { headers, params: queryParams, timeout: 15000 },
-    );
+    const res = await axios.get(urlDirect, { headers, timeout: 15000 });
     return res.data;
   } catch (err: any) {
-    if (err?.response?.status === 404) {
+    if (err?.response?.status === 404 || err?.response?.status === 403) {
       try {
-        const resDirect = await axios.post(
-          urlDirect,
-          attendanceId ? { attendance: attendanceId } : {},
-          { headers, params: queryParams, timeout: 15000 },
-        );
-        return resDirect.data;
-      } catch (err2: any) {
-        if (err2?.response?.status === 404 && attendanceId) {
-          const resFallback = await axios.post(
-            `${baseURL}v1/attendances/check-out`,
-            { attendance: attendanceId },
-            { headers, params: queryParams, timeout: 15000 },
-          );
-          return resFallback.data;
+        const res = await axios.get(urlV1, { headers, timeout: 15000 });
+        return res.data;
+      } catch (errV1: any) {
+        if (
+          errV1?.response?.status === 403 ||
+          errV1?.response?.status === 404
+        ) {
+          return null;
         }
-        throw err2;
+        throw errV1;
+      }
+    }
+    throw err;
+  }
+}
+
+// Standalone Get Latest Attendance API helper
+// Endpoint: GET /attendances?per_page=1
+async function callGetLatestAttendanceApi(
+  token: string | null,
+  plantId: number | null | undefined,
+) {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (plantId !== null && plantId !== undefined) {
+    headers["X-Plant-Id"] = String(plantId);
+  }
+
+  const urlDirect = `${baseURL}attendances`;
+  const urlV1 = `${baseURL}v1/attendances`;
+
+  try {
+    const res = await axios.get(urlDirect, {
+      headers,
+      params: { per_page: 1 },
+      timeout: 15000,
+    });
+    return res.data;
+  } catch (err: any) {
+    if (err?.response?.status === 404 || err?.response?.status === 403) {
+      try {
+        const res = await axios.get(urlV1, {
+          headers,
+          params: { per_page: 1 },
+          timeout: 15000,
+        });
+        return res.data;
+      } catch (errV1: any) {
+        if (
+          errV1?.response?.status === 403 ||
+          errV1?.response?.status === 404
+        ) {
+          return null;
+        }
+        throw errV1;
       }
     }
     throw err;
@@ -355,7 +420,24 @@ export default function HomeScreen() {
     checkInTime,
     checkInTimestamp,
     attendanceId,
+    permissions,
   } = useSelector((state: RootState) => state.auth);
+
+  const canViewAttendance = hasPermission(permissions, "ATTENDANCE.VIEW");
+  const canOperateAttendance = hasPermission(permissions, [
+    "ATTENDANCE.CREATE",
+    "ATTENDANCE.UPDATE",
+    "ATTENDANCE.VIEW",
+  ]);
+  const canViewOrders = hasPermission(permissions, "SALES_ORDER.VIEW");
+  const canViewLeads = hasPermission(permissions, "CRM_LEAD.VIEW");
+  const canViewQuotations = hasPermission(permissions, "QUOTATION.VIEW");
+  const canCreateLead = hasPermission(permissions, "CRM_LEAD.CREATE");
+  const canCreateQuotation = hasPermission(permissions, "QUOTATION.CREATE");
+  const canViewCustomers = hasPermission(permissions, [
+    "CUSTOMER_DETAILS.VIEW",
+    "PATRON.VIEW",
+  ]);
 
   const [orders, setOrders] = useState<LiveOrder[]>(SAMPLE_ORDERS);
   const [leads, setLeads] = useState<LiveLead[]>(SAMPLE_LEADS);
@@ -401,10 +483,7 @@ export default function HomeScreen() {
   // Working Hours calculation (from shift in login response / auth state)
   const shiftHours = useMemo(() => {
     const hrs = Number(
-      shift?.working_hours ??
-        user?.shift?.working_hours ??
-        working_hours ??
-        10,
+      shift?.working_hours ?? user?.shift?.working_hours ?? working_hours ?? 10,
     );
     return hrs > 0 ? hrs : 10;
   }, [shift, user, working_hours]);
@@ -419,29 +498,52 @@ export default function HomeScreen() {
         console.log(
           `[AutoCheckout] Working hours exceeded (${elapsed}ms >= ${maxDurationMs}ms). Triggering check-out API directly.`,
         );
-        const idToSend = currentAttendanceId ?? attendanceId;
-        try {
-          await callAttendanceCheckOutApi(idToSend, token, plant_id);
-        } catch (err: any) {
-          console.log(
-            "[AutoCheckout] Check-out API call error (proceeding with local reset):",
-            err?.response?.data || err?.message || err,
-          );
-        } finally {
-          dispatch(setCheckOutSuccess());
-          await AsyncStorage.removeItem("rmc_attendance").catch(() => {});
-          showAttendanceModal({
-            type: "info",
-            title: "Shift Concluded Automatically",
-            subtitle: `Your ${shiftHours}-hour working shift has concluded. You have been automatically checked out.`,
-            badge: "AUTO CHECK-OUT",
-            details: {
-              attendanceId: idToSend,
-              shiftName: shift?.name || "Personnel shift",
-              workingHours: shiftHours,
-            },
-          });
+        let idToSend = currentAttendanceId ?? attendanceId;
+
+        // If ID is missing, try to resolve open attendance from backend
+        if (!idToSend && token) {
+          try {
+            const listRes = await callGetLatestAttendanceApi(token, plant_id);
+            const list = Array.isArray(listRes?.data?.data)
+              ? listRes.data.data
+              : Array.isArray(listRes?.data)
+                ? listRes.data
+                : [];
+            if (list.length > 0 && list[0]?.is_open && !list[0]?.check_out) {
+              idToSend = list[0].id;
+            }
+          } catch (fetchErr: any) {
+            console.log(
+              "[AutoCheckout] Could not fetch latest attendance for auto-checkout:",
+              fetchErr?.message,
+            );
+          }
         }
+
+        if (idToSend) {
+          try {
+            await callAttendanceCheckOutApi(idToSend, token, plant_id);
+          } catch (err: any) {
+            console.log(
+              "[AutoCheckout] Check-out API call error (proceeding with local reset):",
+              err?.response?.data || err?.message || err,
+            );
+          }
+        }
+
+        dispatch(setCheckOutSuccess());
+        await AsyncStorage.removeItem("rmc_attendance").catch(() => {});
+        showAttendanceModal({
+          type: "info",
+          title: "Shift Concluded Automatically",
+          subtitle: `Your ${shiftHours}-hour working shift has concluded. You have been automatically checked out.`,
+          badge: "AUTO CHECK-OUT",
+          details: {
+            attendanceId: idToSend,
+            shiftName: shift?.name || "Personnel shift",
+            workingHours: shiftHours,
+          },
+        });
       }
     },
     [
@@ -456,10 +558,153 @@ export default function HomeScreen() {
     ],
   );
 
-  // Sync attendance state from AsyncStorage on initial load
+  // Sync attendance state from backend to ensure live status (handles checkouts done elsewhere or auto-checkout)
+  const syncAttendanceWithBackend = useCallback(async () => {
+    if (!token || !plant_id) return;
+
+    // Do not query attendance APIs if the current user role has no attendance permissions
+    if (!canOperateAttendance && !canViewAttendance) {
+      return;
+    }
+
+    try {
+      let latestRecord: any = null;
+
+      // 1. If we have a stored attendanceId, fetch its particular details
+      const idToCheck = attendanceId;
+      if (idToCheck) {
+        try {
+          const detailRes = await callGetAttendanceDetailsApi(
+            idToCheck,
+            token,
+            plant_id,
+          );
+          if (detailRes?.data) {
+            latestRecord = detailRes.data;
+          } else if (detailRes === null) {
+            // 403 or 404 for this particular ID -> clean up stale local storage
+            await AsyncStorage.removeItem("rmc_attendance").catch(() => {});
+          }
+        } catch {
+          // If 404 or error, fall through to listing
+        }
+      }
+
+      // 2. If no record yet or no stored ID, fetch latest from attendances list
+      if (!latestRecord) {
+        const listRes = await callGetLatestAttendanceApi(token, plant_id);
+        const list = Array.isArray(listRes?.data?.data)
+          ? listRes.data.data
+          : Array.isArray(listRes?.data)
+            ? listRes.data
+            : [];
+        if (list.length > 0) {
+          latestRecord = list[0];
+        }
+      }
+
+      // 3. No records on backend at all -> ensure local state is checked out
+      if (!latestRecord) {
+        dispatch(setCheckOutSuccess());
+        await AsyncStorage.removeItem("rmc_attendance").catch(() => {});
+        return;
+      }
+
+      const recId = latestRecord.id;
+      const isOpen = Boolean(latestRecord.is_open);
+      const hasCheckedOut = Boolean(latestRecord.check_out);
+
+      // Check if this record is currently open and not yet checked out
+      if (isOpen && !hasCheckedOut) {
+        let checkInMs = Date.now();
+        let displayTime = new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        });
+
+        if (latestRecord.check_in) {
+          try {
+            const d = new Date(latestRecord.check_in.replace(" ", "T"));
+            if (!isNaN(d.getTime())) {
+              checkInMs = d.getTime();
+              displayTime = d.toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: true,
+              });
+            }
+          } catch {
+            // fallback
+          }
+        }
+
+        // Check if working hours exceeded (e.g. 10 hours) -> auto checkout!
+        const elapsed = Date.now() - checkInMs;
+        if (elapsed >= maxDurationMs) {
+          console.log(
+            `[SyncAttendance] Record #${recId} exceeded working hours (${elapsed}ms >= ${maxDurationMs}ms). Triggering auto checkout.`,
+          );
+          await performAutoCheckout(checkInMs, recId);
+          return;
+        }
+
+        // User is legitimately checked in on backend -> sync state
+        dispatch(
+          setAttendanceState({
+            isCheckedIn: true,
+            checkInTime: displayTime,
+            checkInTimestamp: checkInMs,
+            attendanceId: recId,
+          }),
+        );
+        await AsyncStorage.setItem(
+          "rmc_attendance",
+          JSON.stringify({
+            isCheckedIn: true,
+            checkInTimestamp: checkInMs,
+            checkInTime: displayTime,
+            attendanceId: recId,
+          }),
+        ).catch(() => {});
+      } else {
+        // Record is closed or checked out (e.g. in Apidog or past shift)
+        console.log(
+          `[SyncAttendance] Latest attendance #${recId} is closed/checked out (isOpen=${isOpen}, check_out=${latestRecord.check_out}). Syncing to NOT checked in.`,
+        );
+        dispatch(setCheckOutSuccess());
+        await AsyncStorage.removeItem("rmc_attendance").catch(() => {});
+      }
+    } catch (err: any) {
+      if (err?.response?.status === 403) {
+        // 403 Forbidden: user does not have attendance authorization on this plant
+        dispatch(setCheckOutSuccess());
+        await AsyncStorage.removeItem("rmc_attendance").catch(() => {});
+      } else {
+        console.log(
+          "[SyncAttendance] Error syncing attendance with backend:",
+          err?.message || err,
+        );
+      }
+    }
+  }, [
+    token,
+    plant_id,
+    canOperateAttendance,
+    canViewAttendance,
+    attendanceId,
+    dispatch,
+    maxDurationMs,
+    performAutoCheckout,
+  ]);
+
+  // Sync attendance state from AsyncStorage on initial load, then verify with backend
   useEffect(() => {
+    let isCancelled = false;
+
     AsyncStorage.getItem("rmc_attendance")
       .then((stored) => {
+        if (isCancelled) return;
         if (stored) {
           try {
             const data = JSON.parse(stored);
@@ -472,20 +717,23 @@ export default function HomeScreen() {
                   attendanceId: data.attendanceId ?? null,
                 }),
               );
-              if (data.isCheckedIn && data.checkInTimestamp) {
-                performAutoCheckout(
-                  data.checkInTimestamp,
-                  data.attendanceId ?? null,
-                );
-              }
             }
           } catch (e) {
             console.log("Error parsing stored attendance:", e);
           }
         }
       })
-      .catch((err) => console.log("Error loading saved attendance:", err));
-  }, [dispatch, performAutoCheckout]);
+      .catch((err) => console.log("Error loading saved attendance:", err))
+      .finally(() => {
+        if (!isCancelled) {
+          syncAttendanceWithBackend();
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [dispatch, syncAttendanceWithBackend]);
 
   // Regular interval to tick time & verify working hours auto checkout
   useEffect(() => {
@@ -506,10 +754,8 @@ export default function HomeScreen() {
         StatusBar.setBackgroundColor("#0B2A4A");
       }
       setNowTick(Date.now());
-      if (isCheckedIn && checkInTimestamp) {
-        performAutoCheckout(checkInTimestamp, attendanceId);
-      }
-    }, [isCheckedIn, checkInTimestamp, attendanceId, performAutoCheckout]),
+      syncAttendanceWithBackend();
+    }, [syncAttendanceWithBackend]),
   );
 
   // Manual Check In Handler
@@ -523,19 +769,46 @@ export default function HomeScreen() {
       const record = res?.data || {};
       const newAttendanceId = record?.id ?? res?.id ?? null;
 
-      // Extract time from response or fallback to current local time
+      if (!newAttendanceId) {
+        throw new Error("Check-in succeeded but no attendance ID was returned.");
+      }
+
+      // 3. GET API for particular details using the ID from check-in response
+      let particularRecord = record;
+      try {
+        const detailRes = await callGetAttendanceDetailsApi(
+          newAttendanceId,
+          token,
+          plant_id,
+        );
+        if (detailRes?.data) {
+          particularRecord = detailRes.data;
+        }
+      } catch (getErr: any) {
+        console.log(
+          "Could not fetch particular attendance details:",
+          getErr?.message,
+        );
+      }
+
+      // Extract time from particular response or fallback
       let displayTime = new Date().toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
         hour12: true,
       });
       const displayDate =
-        record?.attendance_date || new Date().toISOString().split("T")[0];
+        particularRecord?.attendance_date ||
+        record?.attendance_date ||
+        new Date().toISOString().split("T")[0];
 
-      if (record?.check_in) {
+      let checkInTimestamp = Date.now();
+      const rawCheckIn = particularRecord?.check_in || record?.check_in;
+      if (rawCheckIn) {
         try {
-          const d = new Date(record.check_in.replace(" ", "T"));
+          const d = new Date(rawCheckIn.replace(" ", "T"));
           if (!isNaN(d.getTime())) {
+            checkInTimestamp = d.getTime();
             displayTime = d.toLocaleTimeString([], {
               hour: "2-digit",
               minute: "2-digit",
@@ -547,11 +820,40 @@ export default function HomeScreen() {
         }
       }
 
-      const now = Date.now();
+      const isOpen = Boolean(particularRecord?.is_open ?? record?.is_open);
+      const hasCheckedOut = Boolean(
+        particularRecord?.check_out ?? record?.check_out,
+      );
 
+      // If the backend returns a record that was already completed/checked out today
+      if (!isOpen && hasCheckedOut) {
+        dispatch(setCheckOutSuccess());
+        await AsyncStorage.removeItem("rmc_attendance").catch(() => {});
+        showAttendanceModal({
+          type: "info",
+          title: "Already Checked Out",
+          subtitle:
+            "Your shift attendance for today has already been completed and checked out.",
+          badge: "SHIFT COMPLETED",
+          details: {
+            attendanceId: newAttendanceId,
+            time: displayTime,
+            date: displayDate,
+            status: particularRecord?.status || record?.status || "present",
+            shiftName:
+              particularRecord?.shift?.name ||
+              record?.shift?.name ||
+              shift?.name ||
+              "Personnel shift",
+          },
+        });
+        return;
+      }
+
+      // Save that ID so that ID only is passed for checkout also!
       dispatch(
         setCheckInSuccess({
-          timestamp: now,
+          timestamp: checkInTimestamp,
           timeStr: displayTime,
           attendanceId: newAttendanceId,
         }),
@@ -560,13 +862,13 @@ export default function HomeScreen() {
         "rmc_attendance",
         JSON.stringify({
           isCheckedIn: true,
-          checkInTimestamp: now,
+          checkInTimestamp,
           checkInTime: displayTime,
           attendanceId: newAttendanceId,
         }),
       );
 
-      // Trigger animated model UI with full response details
+      // Trigger animated modal UI with particular details
       showAttendanceModal({
         type: "checkin",
         title: "Checked In Successfully!",
@@ -576,19 +878,28 @@ export default function HomeScreen() {
           attendanceId: newAttendanceId,
           time: displayTime,
           date: displayDate,
-          status: record?.status || "present",
-          shiftName: record?.shift?.name || shift?.name || "Personnel shift",
+          status: particularRecord?.status || record?.status || "present",
+          shiftName:
+            particularRecord?.shift?.name ||
+            record?.shift?.name ||
+            shift?.name ||
+            "Personnel shift",
           workingHours:
+            particularRecord?.shift?.working_hours ||
+            particularRecord?.scheduled_hours ||
             record?.shift?.working_hours ||
             record?.scheduled_hours ||
             shiftHours,
-          isLate: Boolean(record?.is_late),
-          lateHours: record?.late_hours,
-          notes: record?.notes || "Starting work",
+          isLate: Boolean(particularRecord?.is_late ?? record?.is_late),
+          lateHours: particularRecord?.late_hours ?? record?.late_hours,
+          notes: particularRecord?.notes || record?.notes || "Starting work",
         },
       });
     } catch (err: any) {
-      console.log("Check-in error:", err?.response?.data || err?.message || err);
+      console.log(
+        "Check-in error:",
+        err?.response?.data || err?.message || err,
+      );
       const errMsg =
         err?.response?.data?.message ||
         err?.response?.data?.error ||
@@ -621,7 +932,46 @@ export default function HomeScreen() {
           onPress: async () => {
             setAttendanceLoading(true);
             try {
-              const idToSend = attendanceId;
+              let idToSend = attendanceId;
+
+              // If idToSend is missing, find open attendance from backend
+              if (!idToSend && token) {
+                const listRes = await callGetLatestAttendanceApi(token, plant_id);
+                const list = Array.isArray(listRes?.data?.data)
+                  ? listRes.data.data
+                  : Array.isArray(listRes?.data)
+                    ? listRes.data
+                    : [];
+                if (list.length > 0) {
+                  idToSend = list[0].id;
+                  if (!list[0].is_open || list[0].check_out) {
+                    // Record is already closed on backend
+                    dispatch(setCheckOutSuccess());
+                    await AsyncStorage.removeItem("rmc_attendance").catch(() => {});
+                    showAttendanceModal({
+                      type: "info",
+                      title: "Already Checked Out",
+                      subtitle:
+                        "Your shift attendance was already marked as checked out.",
+                      badge: "SHIFT COMPLETED",
+                    });
+                    return;
+                  }
+                }
+              }
+
+              if (!idToSend) {
+                dispatch(setCheckOutSuccess());
+                await AsyncStorage.removeItem("rmc_attendance").catch(() => {});
+                showAttendanceModal({
+                  type: "info",
+                  title: "No Active Attendance",
+                  subtitle: "No active check-in record was found to check out.",
+                  badge: "ATTENDANCE NOTICE",
+                });
+                return;
+              }
+
               console.log("Checking out with attendance id:", idToSend);
               const res = await callAttendanceCheckOutApi(
                 idToSend,
@@ -648,8 +998,8 @@ export default function HomeScreen() {
                     });
                   }
                 } catch {
-          // Fallback to local time if parsing fails
-        }
+                  // Fallback to local time if parsing fails
+                }
               }
 
               dispatch(setCheckOutSuccess());
@@ -669,7 +1019,8 @@ export default function HomeScreen() {
                     record?.attendance_date ||
                     new Date().toISOString().split("T")[0],
                   status: record?.status || "completed",
-                  shiftName: shift?.name || "Personnel shift",
+                  shiftName:
+                    record?.shift?.name || shift?.name || "Personnel shift",
                   workedHours: record?.worked_hours,
                   message: res?.message,
                 },
@@ -679,11 +1030,39 @@ export default function HomeScreen() {
                 "Check-out error:",
                 err?.response?.data || err?.message || err,
               );
+
+              const errStatus = err?.response?.status;
               const errMsg =
                 err?.response?.data?.message ||
                 err?.response?.data?.error ||
                 err?.message ||
                 "Failed to check out. Please try again.";
+
+              // If the backend indicates it was already checked out or is closed
+              const isAlreadyClosed =
+                errStatus === 400 ||
+                errStatus === 404 ||
+                errStatus === 422 ||
+                /already checked out|not open|closed|completed/i.test(errMsg);
+
+              if (isAlreadyClosed) {
+                // Immediately reset to NOT checked in so the button switches back to Check In!
+                dispatch(setCheckOutSuccess());
+                await AsyncStorage.removeItem("rmc_attendance").catch(() => {});
+                showAttendanceModal({
+                  type: "info",
+                  title: "Attendance Already Checked Out",
+                  subtitle:
+                    errMsg ||
+                    "Your shift attendance was already marked as checked out.",
+                  badge: "ALREADY CONCLUDED",
+                  details: {
+                    attendanceId,
+                    shiftName: shift?.name || "Personnel shift",
+                  },
+                });
+                return;
+              }
 
               showAttendanceModal({
                 type: "error",
@@ -703,7 +1082,10 @@ export default function HomeScreen() {
   // Live formatted elapsed duration
   const elapsedFormatted = useMemo(() => {
     if (!isCheckedIn || !checkInTimestamp) return "";
-    const diffSec = Math.max(0, Math.floor((nowTick - checkInTimestamp) / 1000));
+    const diffSec = Math.max(
+      0,
+      Math.floor((nowTick - checkInTimestamp) / 1000),
+    );
     const hrs = Math.floor(diffSec / 3600);
     const mins = Math.floor((diffSec % 3600) / 60);
     if (hrs > 0) return `${hrs}h ${mins}m elapsed`;
@@ -771,37 +1153,40 @@ export default function HomeScreen() {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      const [ordersRes, leadsRes, quotesRes] = await fetchDashboardApis(
-        token,
-        plant_id,
-      );
-      if (ordersRes.status === "fulfilled" && ordersRes.value.data) {
-        const raw = ordersRes.value.data;
-        const list = Array.isArray(raw.data?.data)
-          ? raw.data.data
-          : Array.isArray(raw.data)
-            ? raw.data
-            : [];
-        if (list.length > 0) setOrders(list);
-      }
-      if (leadsRes.status === "fulfilled" && leadsRes.value.data) {
-        const raw = leadsRes.value.data;
-        const list = Array.isArray(raw.data?.data)
-          ? raw.data.data
-          : Array.isArray(raw.data)
-            ? raw.data
-            : [];
-        if (list.length > 0) setLeads(list);
-      }
-      if (quotesRes.status === "fulfilled" && quotesRes.value.data) {
-        const raw = quotesRes.value.data;
-        const list = Array.isArray(raw.data?.data)
-          ? raw.data.data
-          : Array.isArray(raw.data)
-            ? raw.data
-            : [];
-        if (list.length > 0) setQuotations(list);
-      }
+      await Promise.allSettled([
+        fetchDashboardApis(token, plant_id).then(
+          ([ordersRes, leadsRes, quotesRes]) => {
+            if (ordersRes.status === "fulfilled" && ordersRes.value.data) {
+              const raw = ordersRes.value.data;
+              const list = Array.isArray(raw.data?.data)
+                ? raw.data.data
+                : Array.isArray(raw.data)
+                  ? raw.data
+                  : [];
+              if (list.length > 0) setOrders(list);
+            }
+            if (leadsRes.status === "fulfilled" && leadsRes.value.data) {
+              const raw = leadsRes.value.data;
+              const list = Array.isArray(raw.data?.data)
+                ? raw.data.data
+                : Array.isArray(raw.data)
+                  ? raw.data
+                  : [];
+              if (list.length > 0) setLeads(list);
+            }
+            if (quotesRes.status === "fulfilled" && quotesRes.value.data) {
+              const raw = quotesRes.value.data;
+              const list = Array.isArray(raw.data?.data)
+                ? raw.data.data
+                : Array.isArray(raw.data)
+                  ? raw.data
+                  : [];
+              if (list.length > 0) setQuotations(list);
+            }
+          },
+        ),
+        syncAttendanceWithBackend(),
+      ]);
     } catch (err: any) {
       console.log("Error refreshing dashboard:", err?.message || err);
     } finally {
@@ -904,67 +1289,77 @@ export default function HomeScreen() {
           {/* ==========================================
               ATTENDANCE / SHIFT CHECK-IN & CHECK-OUT CARD
           ========================================== */}
-          <View style={styles.attendanceCard}>
-            <TouchableOpacity
-              style={styles.attendanceLeft}
-              onPress={() => router.push("/attendancehistory")}
-              activeOpacity={0.8}
-            >
-              <View style={styles.attendanceStatusRow}>
-                <View
-                  style={[
-                    styles.statusIndicatorDot,
-                    isCheckedIn ? styles.dotGreen : styles.dotAmber,
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.attendanceStatusText,
-                    isCheckedIn ? styles.textGreen : styles.textAmber,
-                  ]}
-                >
-                  {isCheckedIn ? "CURRENTLY CHECKED IN" : "NOT CHECKED IN"}
+          {/* ATTENDANCE HERO CARD */}
+          {canOperateAttendance ? (
+            <View style={styles.attendanceCard}>
+              <TouchableOpacity
+                style={styles.attendanceLeft}
+                onPress={() =>
+                  canViewAttendance && router.push("/attendancehistory")
+                }
+                disabled={!canViewAttendance}
+                activeOpacity={0.8}
+              >
+                <View style={styles.attendanceStatusRow}>
+                  <View
+                    style={[
+                      styles.statusIndicatorDot,
+                      isCheckedIn ? styles.dotGreen : styles.dotAmber,
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.attendanceStatusText,
+                      isCheckedIn ? styles.textGreen : styles.textAmber,
+                    ]}
+                  >
+                    {isCheckedIn ? "CURRENTLY CHECKED IN" : "NOT CHECKED IN"}
+                  </Text>
+                  {canViewAttendance ? (
+                    <View style={styles.attendanceHistoryLink}>
+                      <Text style={styles.attendanceHistoryLinkText}>
+                        History →
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                <Text style={styles.attendanceShiftTitle} numberOfLines={1}>
+                  {shift?.name || "Personnel Shift"} · {shiftHours}h Shift
                 </Text>
-                <View style={styles.attendanceHistoryLink}>
-                  <Text style={styles.attendanceHistoryLinkText}>History →</Text>
-                </View>
-              </View>
 
-              <Text style={styles.attendanceShiftTitle} numberOfLines={1}>
-                {shift?.name || "Personnel Shift"} · {shiftHours}h Shift
-              </Text>
+                <Text style={styles.attendanceDetailText} numberOfLines={1}>
+                  {isCheckedIn
+                    ? `In at ${checkInTime || "Today"}${elapsedFormatted ? ` · ${elapsedFormatted}` : ""}`
+                    : `Shift: ${shiftTimingText}`}
+                </Text>
+              </TouchableOpacity>
 
-              <Text style={styles.attendanceDetailText} numberOfLines={1}>
-                {isCheckedIn
-                  ? `In at ${checkInTime || "Today"}${elapsedFormatted ? ` · ${elapsedFormatted}` : ""}`
-                  : `Shift: ${shiftTimingText}`}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.attendanceButton,
-                isCheckedIn ? styles.checkOutBtn : styles.checkInBtn,
-              ]}
-              onPress={isCheckedIn ? handleCheckOut : handleCheckIn}
-              disabled={attendanceLoading}
-              activeOpacity={0.82}
-            >
-              {attendanceLoading ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : isCheckedIn ? (
-                <View style={styles.attendanceBtnContent}>
-                  <Ionicons name="log-out-outline" size={17} color="#FFFFFF" />
-                  <Text style={styles.attendanceBtnText}>Check Out</Text>
-                </View>
-              ) : (
-                <View style={styles.attendanceBtnContent}>
-                  <Ionicons name="log-in-outline" size={17} color="#FFFFFF" />
-                  <Text style={styles.attendanceBtnText}>Check In</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity
+                style={[
+                  styles.attendanceButton,
+                  isCheckedIn ? styles.checkOutBtn : styles.checkInBtn,
+                ]}
+                onPress={isCheckedIn ? handleCheckOut : handleCheckIn}
+                disabled={attendanceLoading}
+                activeOpacity={0.82}
+              >
+                {attendanceLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : isCheckedIn ? (
+                  <View style={styles.attendanceBtnContent}>
+                    <Ionicons name="log-out-outline" size={17} color="#FFFFFF" />
+                    <Text style={styles.attendanceBtnText}>Check Out</Text>
+                  </View>
+                ) : (
+                  <View style={styles.attendanceBtnContent}>
+                    <Ionicons name="log-in-outline" size={17} color="#FFFFFF" />
+                    <Text style={styles.attendanceBtnText}>Check In</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            </View>
+          ) : null}
 
           {/* KPI METRIC STRIP (2x2 MODERN GRID) */}
           <View style={styles.kpiGrid}>
@@ -972,7 +1367,8 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={styles.kpiBox}
               activeOpacity={0.8}
-              onPress={() => router.push("/(tabs)/orders")}
+              onPress={() => canViewOrders && router.push("/(tabs)/orders")}
+              disabled={!canViewOrders}
             >
               <View
                 style={[
@@ -997,7 +1393,8 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={styles.kpiBox}
               activeOpacity={0.8}
-              onPress={() => router.push("/(tabs)/orders")}
+              onPress={() => canViewOrders && router.push("/(tabs)/orders")}
+              disabled={!canViewOrders}
             >
               <View
                 style={[
@@ -1025,7 +1422,8 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={styles.kpiBox}
               activeOpacity={0.8}
-              onPress={() => router.push("/(tabs)/leads")}
+              onPress={() => canViewLeads && router.push("/(tabs)/leads")}
+              disabled={!canViewLeads}
             >
               <View
                 style={[
@@ -1050,7 +1448,8 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={styles.kpiBox}
               activeOpacity={0.8}
-              onPress={() => router.push("/showlistquotation")}
+              onPress={() => canViewQuotations && router.push("/showlistquotation")}
+              disabled={!canViewQuotations}
             >
               <View
                 style={[
@@ -1072,89 +1471,99 @@ export default function HomeScreen() {
         </View>
 
         {/* ==========================================
-            2. QUICK ACTION HUB (4 ACTION CARDS)
+            2. QUICK ACTION HUB (PERMITTED ACTIONS)
         ========================================== */}
-        <View style={styles.actionsSection}>
-          <Text style={styles.sectionHeaderTitle}>QUICK ACTIONS</Text>
+        {(canCreateLead || canCreateQuotation || canViewOrders || canViewCustomers) && (
+          <View style={styles.actionsSection}>
+            <Text style={styles.sectionHeaderTitle}>QUICK ACTIONS</Text>
 
-          <View style={styles.actionsRow}>
-            {/* New Lead */}
-            <TouchableOpacity
-              style={styles.actionCard}
-              onPress={() => router.push("/showcreatelead")}
-              activeOpacity={0.85}
-            >
-              <View
-                style={[
-                  styles.actionIconCircle,
-                  { backgroundColor: "#EFF6FF" },
-                ]}
-              >
-                <Ionicons name="person-add" size={20} color="#2563EB" />
-              </View>
-              <Text style={styles.actionCardTitle}>New Lead</Text>
-              <Text style={styles.actionCardSubtitle}>Add Enquiry</Text>
-            </TouchableOpacity>
+            <View style={styles.actionsRow}>
+              {/* New Lead */}
+              {canCreateLead ? (
+                <TouchableOpacity
+                  style={styles.actionCard}
+                  onPress={() => router.push("/showcreatelead")}
+                  activeOpacity={0.85}
+                >
+                  <View
+                    style={[
+                      styles.actionIconCircle,
+                      { backgroundColor: "#EFF6FF" },
+                    ]}
+                  >
+                    <Ionicons name="person-add" size={20} color="#2563EB" />
+                  </View>
+                  <Text style={styles.actionCardTitle}>New Lead</Text>
+                  <Text style={styles.actionCardSubtitle}>Add Enquiry</Text>
+                </TouchableOpacity>
+              ) : null}
 
-            {/* New Quote */}
-            <TouchableOpacity
-              style={styles.actionCard}
-              onPress={() => router.push("/showcreatequotations")}
-              activeOpacity={0.85}
-            >
-              <View
-                style={[
-                  styles.actionIconCircle,
-                  { backgroundColor: "#F0FDF4" },
-                ]}
-              >
-                <Ionicons name="document-text" size={20} color="#059669" />
-              </View>
-              <Text style={styles.actionCardTitle}>New Quote</Text>
-              <Text style={styles.actionCardSubtitle}>Draft Quote</Text>
-            </TouchableOpacity>
+              {/* New Quote */}
+              {canCreateQuotation ? (
+                <TouchableOpacity
+                  style={styles.actionCard}
+                  onPress={() => router.push("/showcreatequotations")}
+                  activeOpacity={0.85}
+                >
+                  <View
+                    style={[
+                      styles.actionIconCircle,
+                      { backgroundColor: "#F0FDF4" },
+                    ]}
+                  >
+                    <Ionicons name="document-text" size={20} color="#059669" />
+                  </View>
+                  <Text style={styles.actionCardTitle}>New Quote</Text>
+                  <Text style={styles.actionCardSubtitle}>Draft Quote</Text>
+                </TouchableOpacity>
+              ) : null}
 
-            {/* Orders Pipeline */}
-            <TouchableOpacity
-              style={styles.actionCard}
-              onPress={() => router.push("/(tabs)/orders")}
-              activeOpacity={0.85}
-            >
-              <View
-                style={[
-                  styles.actionIconCircle,
-                  { backgroundColor: "#FFFBEB" },
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name="clipboard-check"
-                  size={20}
-                  color="#D97706"
-                />
-              </View>
-              <Text style={styles.actionCardTitle}>Orders</Text>
-              <Text style={styles.actionCardSubtitle}>Production</Text>
-            </TouchableOpacity>
+              {/* Orders Pipeline */}
+              {canViewOrders ? (
+                <TouchableOpacity
+                  style={styles.actionCard}
+                  onPress={() => router.push("/(tabs)/orders")}
+                  activeOpacity={0.85}
+                >
+                  <View
+                    style={[
+                      styles.actionIconCircle,
+                      { backgroundColor: "#FFFBEB" },
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name="clipboard-check"
+                      size={20}
+                      color="#D97706"
+                    />
+                  </View>
+                  <Text style={styles.actionCardTitle}>Orders</Text>
+                  <Text style={styles.actionCardSubtitle}>Production</Text>
+                </TouchableOpacity>
+              ) : null}
 
-            {/* Customers */}
-            <TouchableOpacity
-              style={styles.actionCard}
-              onPress={() => router.push("/shocustomerlist")}
-              activeOpacity={0.85}
-            >
-              <View
-                style={[
-                  styles.actionIconCircle,
-                  { backgroundColor: "#F5F3FF" },
-                ]}
-              >
-                <Ionicons name="people" size={20} color="#7C3AED" />
-              </View>
-              <Text style={styles.actionCardTitle}>Customers</Text>
-              <Text style={styles.actionCardSubtitle}>Client Base</Text>
-            </TouchableOpacity>
+              {/* Customers */}
+              {canViewCustomers ? (
+                <TouchableOpacity
+                  style={styles.actionCard}
+                  onPress={() => router.push("/shocustomerlist")}
+                  activeOpacity={0.85}
+                >
+                  <View
+                    style={[
+                      styles.actionIconCircle,
+                      { backgroundColor: "#F5F3FF" },
+                    ]}
+                  >
+                    <Ionicons name="people" size={20} color="#7C3AED" />
+                  </View>
+                  <Text style={styles.actionCardTitle}>Customers</Text>
+                  <Text style={styles.actionCardSubtitle}>Client Base</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
           </View>
-        </View>
+        )}
 
         {/* ==========================================
             3. LIVE BATCHING PLANT HEALTH CARD

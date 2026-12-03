@@ -21,6 +21,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
 import { baseURL } from "../../../baseurl/baseURL";
+import { hasPermission } from "../../../store/authSice";
 import { RootState } from "../../../store/store";
 
 // ==========================================
@@ -280,9 +281,10 @@ async function fetchQuotationDetailApi(
 export default function ListQuotationScreen({
   onBack,
 }: ListQuotationScreenProps) {
-  const { token, plant_id, plant_name } = useSelector(
+  const { token, plant_id, plant_name, permissions } = useSelector(
     (state: RootState) => state.auth,
   );
+  const canCreateQuotation = hasPermission(permissions, "QUOTATION.CREATE");
 
   const [quotations, setQuotations] = useState<QuotationItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -962,13 +964,15 @@ export default function ListQuotationScreen({
       )}
 
       {/* FLOATING ACTION BUTTON: ADD QUOTATION */}
-      <TouchableOpacity
-        style={styles.fabButton}
-        onPress={() => router.push("/showcreatequotations")}
-        activeOpacity={0.85}
-      >
-        <Ionicons name="add" size={26} color="#FFFFFF" />
-      </TouchableOpacity>
+      {canCreateQuotation ? (
+        <TouchableOpacity
+          style={styles.fabButton}
+          onPress={() => router.push("/showcreatequotations")}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="add" size={26} color="#FFFFFF" />
+        </TouchableOpacity>
+      ) : null}
 
       {/* QUOTATION DETAILS VIEW MODAL */}
       <Modal

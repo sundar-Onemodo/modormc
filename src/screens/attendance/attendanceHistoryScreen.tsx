@@ -312,19 +312,19 @@ export default function AttendanceHistoryScreen() {
         page: pageNum,
       };
 
-      const urlV1 = `${baseURL}v1/attendances`;
       const urlDirect = `${baseURL}attendances`;
+      const urlV1 = `${baseURL}v1/attendances`;
 
       try {
-        const res = await axios.get(urlV1, {
+        const res = await axios.get(urlDirect, {
           headers,
           params,
           timeout: 15000,
         });
         return res.data;
       } catch (err: any) {
-        if (err?.response?.status === 404) {
-          const resFallback = await axios.get(urlDirect, {
+        if (err?.response?.status === 404 || err?.response?.status === 403) {
+          const resFallback = await axios.get(urlV1, {
             headers,
             params,
             timeout: 15000,
