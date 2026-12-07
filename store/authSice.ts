@@ -106,7 +106,7 @@ export const loginUser = createAsyncThunk(
   ) => {
     try {
       const res = await axios.post(
-        `https://curie.modormc.com/api/mobile/v1/auth/login`,
+        `https://curie.modormc.com/api/mobile/v1/auth/login`, // demo development url
         {
           email: payload.email,
           password: payload.password,

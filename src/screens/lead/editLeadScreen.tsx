@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  FlatList,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -24,6 +23,8 @@ import { useDispatch, useSelector } from "react-redux";
 import { baseURL } from "../../../baseurl/baseURL";
 import { setMixDesigns as setReduxMixDesigns } from "../../../store/quotationSlice";
 import { RootState } from "../../../store/store";
+import { FormInputBox } from "../../components/FormInputBox";
+import { SearchablePickerModal } from "../../components/SearchablePickerModal";
 
 // ==========================================
 // CONSTANTS & TYPES
@@ -158,10 +159,7 @@ export default function EditLeadScreen({
   const scrollToBottom = useCallback(() => {
     setTimeout(() => {
       scrollViewRef.current?.scrollToEnd({ animated: true });
-    }, 100);
-    setTimeout(() => {
-      scrollViewRef.current?.scrollToEnd({ animated: true });
-    }, 250);
+    }, 180);
   }, []);
 
   useEffect(() => {
@@ -709,7 +707,6 @@ export default function EditLeadScreen({
             ]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
           >
             {/* ==========================================
                 SECTION 1: PROJECT & CONTACT DETAILS
@@ -727,21 +724,19 @@ export default function EditLeadScreen({
                 <Text style={styles.fieldLabel}>
                   PROJECT NAME <Text style={styles.requiredStar}>*</Text>
                 </Text>
-                <View style={styles.inputBox}>
-                  <Ionicons
-                    name="construct-outline"
-                    size={16}
-                    color="#64748B"
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Prestige Tech Park Tower B"
-                    placeholderTextColor="#94A3B8"
-                    value={projectName}
-                    onChangeText={setProjectName}
-                  />
-                </View>
+                <FormInputBox
+                  icon={
+                    <Ionicons
+                      name="construct-outline"
+                      size={16}
+                      color="#64748B"
+                      style={styles.inputIcon}
+                    />
+                  }
+                  placeholder="e.g. Prestige Tech Park Tower B"
+                  value={projectName}
+                  onChangeText={setProjectName}
+                />
               </View>
 
               {/* Contact Name */}
@@ -749,21 +744,19 @@ export default function EditLeadScreen({
                 <Text style={styles.fieldLabel}>
                   CONTACT NAME <Text style={styles.requiredStar}>*</Text>
                 </Text>
-                <View style={styles.inputBox}>
-                  <Ionicons
-                    name="person-outline"
-                    size={16}
-                    color="#64748B"
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Arun Kumar"
-                    placeholderTextColor="#94A3B8"
-                    value={contactName}
-                    onChangeText={setContactName}
-                  />
-                </View>
+                <FormInputBox
+                  icon={
+                    <Ionicons
+                      name="person-outline"
+                      size={16}
+                      color="#64748B"
+                      style={styles.inputIcon}
+                    />
+                  }
+                  placeholder="e.g. Arun Kumar"
+                  value={contactName}
+                  onChangeText={setContactName}
+                />
               </View>
 
               {/* Company Name (Disabled in Edit) */}
@@ -772,26 +765,26 @@ export default function EditLeadScreen({
                   <Text style={styles.fieldLabel}>COMPANY NAME</Text>
                   <Text style={styles.fieldDisabledHint}>Locked</Text>
                 </View>
-                <View style={[styles.inputBox, styles.inputBoxDisabled]}>
-                  <Ionicons
-                    name="briefcase-outline"
-                    size={16}
-                    color="#94A3B8"
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={[styles.textInput, styles.textInputDisabled]}
-                    placeholder="e.g. Kavin Builders"
-                    placeholderTextColor="#94A3B8"
-                    value={companyName}
-                    editable={false}
-                  />
-                  <Ionicons
-                    name="lock-closed-outline"
-                    size={14}
-                    color="#94A3B8"
-                  />
-                </View>
+                <FormInputBox
+                  disabled
+                  icon={
+                    <Ionicons
+                      name="briefcase-outline"
+                      size={16}
+                      color="#94A3B8"
+                      style={styles.inputIcon}
+                    />
+                  }
+                  rightAccessory={
+                    <Ionicons
+                      name="lock-closed-outline"
+                      size={14}
+                      color="#94A3B8"
+                    />
+                  }
+                  placeholder="e.g. Kavin Builders"
+                  value={companyName}
+                />
               </View>
 
               {/* Phone & Email in 2 columns */}
@@ -803,26 +796,24 @@ export default function EditLeadScreen({
                       <Text style={styles.requiredStar}>*</Text>
                     ) : null}
                   </Text>
-                  <View style={styles.inputBox}>
-                    <Ionicons
-                      name="call-outline"
-                      size={16}
-                      color="#64748B"
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="9876543210"
-                      placeholderTextColor="#94A3B8"
-                      keyboardType="phone-pad"
-                      maxLength={10}
-                      value={phone}
-                      onChangeText={(val) => {
-                        const digits = val.replace(/\D/g, "").slice(0, 10);
-                        setPhone(digits);
-                      }}
-                    />
-                  </View>
+                  <FormInputBox
+                    icon={
+                      <Ionicons
+                        name="call-outline"
+                        size={16}
+                        color="#64748B"
+                        style={styles.inputIcon}
+                      />
+                    }
+                    placeholder="9876543210"
+                    keyboardType="phone-pad"
+                    maxLength={10}
+                    value={phone}
+                    onChangeText={(val) => {
+                      const digits = val.replace(/\D/g, "").slice(0, 10);
+                      setPhone(digits);
+                    }}
+                  />
                 </View>
 
                 <View style={[styles.fieldGroup, { flex: 1 }]}>
@@ -832,23 +823,21 @@ export default function EditLeadScreen({
                       <Text style={styles.requiredStar}>*</Text>
                     ) : null}
                   </Text>
-                  <View style={styles.inputBox}>
-                    <Ionicons
-                      name="mail-outline"
-                      size={16}
-                      color="#64748B"
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="name@domain.com"
-                      placeholderTextColor="#94A3B8"
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      value={email}
-                      onChangeText={setEmail}
-                    />
-                  </View>
+                  <FormInputBox
+                    icon={
+                      <Ionicons
+                        name="mail-outline"
+                        size={16}
+                        color="#64748B"
+                        style={styles.inputIcon}
+                      />
+                    }
+                    placeholder="name@domain.com"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    value={email}
+                    onChangeText={setEmail}
+                  />
                 </View>
               </View>
               <Text
@@ -997,21 +986,19 @@ export default function EditLeadScreen({
               {/* Requirement Text Input */}
               <View style={styles.fieldGroup}>
                 <Text style={styles.fieldLabel}>REQUIREMENT</Text>
-                <View style={styles.inputBox}>
-                  <MaterialCommunityIcons
-                    name="clipboard-text-outline"
-                    size={16}
-                    color="#2563EB"
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Top floor, Foundation, Slab..."
-                    placeholderTextColor="#94A3B8"
-                    value={requirement}
-                    onChangeText={setRequirement}
-                  />
-                </View>
+                <FormInputBox
+                  icon={
+                    <MaterialCommunityIcons
+                      name="clipboard-text-outline"
+                      size={16}
+                      color="#2563EB"
+                      style={styles.inputIcon}
+                    />
+                  }
+                  placeholder="e.g. Top floor, Foundation, Slab..."
+                  value={requirement}
+                  onChangeText={setRequirement}
+                />
               </View>
 
               {/* Estimated Qty & Expected Value */}
@@ -1021,42 +1008,38 @@ export default function EditLeadScreen({
                     EST. QUANTITY (m³){" "}
                     <Text style={styles.requiredStar}>*</Text>
                   </Text>
-                  <View style={styles.inputBox}>
-                    <MaterialCommunityIcons
-                      name="truck-outline"
-                      size={16}
-                      color="#2563EB"
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 40"
-                      placeholderTextColor="#94A3B8"
-                      keyboardType="numeric"
-                      value={estimatedQuantity}
-                      onChangeText={setEstimatedQuantity}
-                    />
-                  </View>
+                  <FormInputBox
+                    icon={
+                      <MaterialCommunityIcons
+                        name="truck-outline"
+                        size={16}
+                        color="#2563EB"
+                        style={styles.inputIcon}
+                      />
+                    }
+                    placeholder="e.g. 40"
+                    keyboardType="numeric"
+                    value={estimatedQuantity}
+                    onChangeText={setEstimatedQuantity}
+                  />
                 </View>
 
                 <View style={[styles.fieldGroup, { flex: 1 }]}>
                   <Text style={styles.fieldLabel}>EXPECTED VALUE (₹)</Text>
-                  <View style={styles.inputBox}>
-                    <Ionicons
-                      name="cash-outline"
-                      size={16}
-                      color="#16A34A"
-                      style={styles.inputIcon}
-                    />
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 200000"
-                      placeholderTextColor="#94A3B8"
-                      keyboardType="numeric"
-                      value={expectedValue}
-                      onChangeText={setExpectedValue}
-                    />
-                  </View>
+                  <FormInputBox
+                    icon={
+                      <Ionicons
+                        name="cash-outline"
+                        size={16}
+                        color="#16A34A"
+                        style={styles.inputIcon}
+                      />
+                    }
+                    placeholder="e.g. 200000"
+                    keyboardType="numeric"
+                    value={expectedValue}
+                    onChangeText={setExpectedValue}
+                  />
                 </View>
               </View>
 
@@ -1113,47 +1096,45 @@ export default function EditLeadScreen({
                   </Text>
                   <Text style={styles.fieldDisabledHint}>Locked</Text>
                 </View>
-                <View style={[styles.inputBox, styles.inputBoxDisabled]}>
-                  <Ionicons
-                    name="navigate-outline"
-                    size={16}
-                    color="#94A3B8"
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={[styles.textInput, styles.textInputDisabled]}
-                    placeholder="e.g. Madurai, Site Gate 2"
-                    placeholderTextColor="#94A3B8"
-                    value={deliveryLocation}
-                    editable={false}
-                  />
-                  <Ionicons
-                    name="lock-closed-outline"
-                    size={14}
-                    color="#94A3B8"
-                  />
-                </View>
+                <FormInputBox
+                  disabled
+                  icon={
+                    <Ionicons
+                      name="navigate-outline"
+                      size={16}
+                      color="#94A3B8"
+                      style={styles.inputIcon}
+                    />
+                  }
+                  rightAccessory={
+                    <Ionicons
+                      name="lock-closed-outline"
+                      size={14}
+                      color="#94A3B8"
+                    />
+                  }
+                  placeholder="e.g. Madurai, Site Gate 2"
+                  value={deliveryLocation}
+                />
               </View>
 
               {/* Address */}
               <View style={styles.fieldGroup}>
                 <Text style={styles.fieldLabel}>SITE / BILLING ADDRESS</Text>
-                <View style={styles.inputBox}>
-                  <Ionicons
-                    name="map-outline"
-                    size={16}
-                    color="#64748B"
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Gopalan Industrial Layout"
-                    placeholderTextColor="#94A3B8"
-                    value={address}
-                    onChangeText={setAddress}
-                    onFocus={scrollToBottom}
-                  />
-                </View>
+                <FormInputBox
+                  icon={
+                    <Ionicons
+                      name="map-outline"
+                      size={16}
+                      color="#64748B"
+                      style={styles.inputIcon}
+                    />
+                  }
+                  placeholder="e.g. Gopalan Industrial Layout"
+                  value={address}
+                  onChangeText={setAddress}
+                  onFocus={scrollToBottom}
+                />
               </View>
 
               {/* Remarks */}
@@ -1370,110 +1351,33 @@ export default function EditLeadScreen({
       {/* ==========================================
           MIX DESIGN SEARCHABLE PICKER MODAL (DROPDOWN API)
       ========================================== */}
-      <Modal
+      <SearchablePickerModal<MixDesignDropdownItem>
         visible={mixPickerOpen}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setMixPickerOpen(false)}
-      >
-        <View style={styles.pickerModalOverlay}>
-          <View style={styles.pickerModalContent}>
-            {/* Modal Title & Close */}
-            <View style={styles.pickerModalHeader}>
-              <View>
-                <Text style={styles.pickerModalTitle}>Select Mix Design</Text>
-                <Text style={styles.pickerModalSubtitle}>
-                  Choose from available plant concrete grades
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.pickerCloseBtn}
-                onPress={() => setMixPickerOpen(false)}
-              >
-                <Ionicons name="close" size={20} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Search Input */}
-            <View style={styles.pickerSearchBox}>
-              <Ionicons name="search" size={16} color="#94A3B8" />
-              <TextInput
-                style={styles.pickerSearchInput}
-                placeholder="Search mix design (e.g. M20, M25, M30)..."
-                placeholderTextColor="#94A3B8"
-                value={mixSearch}
-                onChangeText={setMixSearch}
-              />
-              {mixSearch.length > 0 && (
-                <TouchableOpacity onPress={() => setMixSearch("")}>
-                  <Ionicons name="close-circle" size={16} color="#94A3B8" />
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {/* Mix Designs List */}
-            <FlatList
-              data={filteredMixDesigns}
-              keyExtractor={(item) => String(item.id)}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{
-                paddingHorizontal: 16,
-                paddingBottom: 24,
-              }}
-              renderItem={({ item }) => {
-                const name = item.design_name || item.name || "Mix Design";
-                const isSelected = selectedMixDesignId === item.id;
-                const rateNum = parseFloat(item.rate_per_qty || "0");
-
-                return (
-                  <TouchableOpacity
-                    style={[
-                      styles.pickerItemRow,
-                      isSelected && styles.pickerItemRowSelected,
-                    ]}
-                    onPress={() => {
-                      setSelectedMixDesignId(item.id);
-                      setSelectedMixDesignName(name);
-                      if (rateNum > 0 && parseFloat(estimatedQuantity) > 0) {
-                        setExpectedValue(
-                          String(rateNum * parseFloat(estimatedQuantity)),
-                        );
-                      }
-                      setMixPickerOpen(false);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={[
-                          styles.pickerItemLabel,
-                          isSelected && styles.pickerItemLabelSelected,
-                        ]}
-                      >
-                        {name}
-                      </Text>
-                    </View>
-                    {isSelected && (
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={20}
-                        color="#2563EB"
-                      />
-                    )}
-                  </TouchableOpacity>
-                );
-              }}
-              ListEmptyComponent={
-                <View style={styles.pickerEmpty}>
-                  <Text style={styles.pickerEmptyText}>
-                    No mix designs found matching &quot;{mixSearch}&quot;
-                  </Text>
-                </View>
-              }
-            />
-          </View>
-        </View>
-      </Modal>
+        title="Select Mix Design"
+        subtitle="Choose from available plant concrete grades"
+        searchPlaceholder="Search mix design (e.g. M20, M25, M30)..."
+        emptyText={`No mix designs found matching "${mixSearch}"`}
+        searchValue={mixSearch}
+        onSearchChange={setMixSearch}
+        items={filteredMixDesigns.map((item) => ({
+          id: item.id,
+          label: item.design_name || item.name || "Mix Design",
+          data: item,
+        }))}
+        selectedId={selectedMixDesignId}
+        onSelect={(selected) => {
+          const item = selected.data;
+          if (!item) return;
+          const name = item.design_name || item.name || "Mix Design";
+          const rateNum = parseFloat(item.rate_per_qty || "0");
+          setSelectedMixDesignId(item.id);
+          setSelectedMixDesignName(name);
+          if (rateNum > 0 && parseFloat(estimatedQuantity) > 0) {
+            setExpectedValue(String(rateNum * parseFloat(estimatedQuantity)));
+          }
+        }}
+        onClose={() => setMixPickerOpen(false)}
+      />
 
       {/* ==========================================
           CALENDAR DATE PICKER MODAL

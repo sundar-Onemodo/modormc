@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  FlatList,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -22,6 +21,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useDispatch, useSelector } from "react-redux";
 import { baseURL } from "../../../baseurl/baseURL";
 import { selectPumpTypes } from "../../../store/dropdownSlice";
+import { SearchablePickerModal } from "../../components/SearchablePickerModal";
 import {
   calculateLineItemTotals,
   calculateQuotationTotals,
@@ -1345,97 +1345,16 @@ export default function CreateQuotationScreen({
       {/* ==========================================
           SEARCHABLE PICKER MODAL
           ========================================== */}
-      <Modal
+      <SearchablePickerModal
         visible={pickerModalVisible}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setPickerModalVisible(false)}
-      >
-        <View style={styles.pickerModalOverlay}>
-          <View style={styles.pickerModalContent}>
-            {/* Modal Title & Close */}
-            <View style={styles.pickerModalHeader}>
-              <Text style={styles.pickerModalTitle}>{pickerConfig.title}</Text>
-              <TouchableOpacity
-                style={styles.pickerCloseCircle}
-                onPress={() => setPickerModalVisible(false)}
-              >
-                <Ionicons name="close" size={20} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Search Input */}
-            <View style={styles.pickerSearchBox}>
-              <Ionicons name="search" size={17} color="#94A3B8" />
-              <TextInput
-                style={styles.pickerSearchInput}
-                placeholder="Search..."
-                placeholderTextColor="#94A3B8"
-                value={pickerSearch}
-                onChangeText={setPickerSearch}
-                clearButtonMode="while-editing"
-                autoFocus
-              />
-              {pickerSearch.length > 0 && (
-                <TouchableOpacity onPress={() => setPickerSearch("")}>
-                  <Ionicons name="close-circle" size={16} color="#94A3B8" />
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {/* Items List */}
-            <FlatList
-              data={filteredPickerItems}
-              keyExtractor={(item) => String(item.id ?? "null-id")}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => {
-                const isSelected = item.id === pickerConfig.selectedId;
-                return (
-                  <TouchableOpacity
-                    style={[
-                      styles.pickerItemRow,
-                      isSelected && styles.pickerItemRowSelected,
-                    ]}
-                    onPress={() => {
-                      pickerConfig.onSelect(item);
-                      setPickerModalVisible(false);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={[
-                          styles.pickerItemLabel,
-                          isSelected && styles.pickerItemLabelSelected,
-                        ]}
-                      >
-                        {item.label}
-                      </Text>
-                      {item.subLabel ? (
-                        <Text style={styles.pickerItemSub}>
-                          {item.subLabel}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {isSelected && (
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={20}
-                        color="#2563EB"
-                      />
-                    )}
-                  </TouchableOpacity>
-                );
-              }}
-              ListEmptyComponent={
-                <View style={styles.pickerEmptyContainer}>
-                  <Text style={styles.pickerEmptyText}>No matches found</Text>
-                </View>
-              }
-            />
-          </View>
-        </View>
-      </Modal>
+        title={pickerConfig.title}
+        searchValue={pickerSearch}
+        onSearchChange={setPickerSearch}
+        items={filteredPickerItems}
+        selectedId={pickerConfig.selectedId}
+        onSelect={pickerConfig.onSelect}
+        onClose={() => setPickerModalVisible(false)}
+      />
 
       {/* ==========================================
           CALENDAR PICKER MODAL (DATE SELECTION)
