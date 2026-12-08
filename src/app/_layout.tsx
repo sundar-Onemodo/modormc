@@ -1,11 +1,13 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 import { Provider, useSelector } from "react-redux";
 import { PersistGate } from "redux-persist/integration/react";
+import { apiEnvKey } from "../../baseurl/baseURL";
 import { persistor, RootState, store } from "../../store/store";
 import { ModoSplashScreen } from "../components/ModoSplashScreen";
 import { useOtaUpdatesListener } from "../hooks/useOtaUpdates";
@@ -16,6 +18,20 @@ function AppLayout() {
   const isLoggedIn = useSelector((state: RootState) => !!state.auth.token);
   const isDark = colorScheme === "dark";
   const [showSplash, setShowSplash] = useState(true);
+
+  useEffect(() => {
+    AsyncStorage.getItem("rmc_api_env")
+      .then(async (storedEnv) => {
+        if (storedEnv !== apiEnvKey) {
+          await Promise.all([
+            AsyncStorage.removeItem("user_rmc"),
+            AsyncStorage.removeItem("rmc_attendance"),
+          ]);
+          await AsyncStorage.setItem("rmc_api_env", apiEnvKey);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSplashFinish = useCallback(() => {
     setShowSplash(false);

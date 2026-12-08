@@ -10,6 +10,7 @@ import {
   REGISTER,
   REHYDRATE,
 } from "redux-persist";
+import { apiEnvKey } from "../baseurl/baseURL";
 import authReducer from "./authSice";
 import dropdownReducer from "./dropdownSlice";
 import quotationReducer from "./quotationSlice";
@@ -21,7 +22,7 @@ const rootReducer = combineReducers({
 });
 
 const persistConfig = {
-  key: "root",
+  key: `root_${apiEnvKey}`,
   storage: AsyncStorage,
   whitelist: ["auth", "quotation", "dropdowns"],
 };

@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import axios from "axios";
+import { baseURL } from "../baseurl/baseURL";
 
 export interface PlantInfo {
   id: number;
@@ -106,7 +107,7 @@ export const loginUser = createAsyncThunk(
   ) => {
     try {
       const res = await axios.post(
-        `https://curie.modormc.com/api/mobile/v1/auth/login`, // demo development url
+        `${baseURL}v1/auth/login`,
         {
           email: payload.email,
           password: payload.password,
